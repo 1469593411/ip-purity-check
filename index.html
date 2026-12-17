@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IP 纯净度自检</title>
+<meta name="description" content="一键自检当前出口 IP 的类型、归属与风险信号，判断它更像住宅宽带还是机房代理。">
+<style>
+:root{color-scheme:light dark;--bg:#f6f7f9;--card:#fff;--text:#17202a;--muted:#68707a;--line:#e5e8ec;--accent:#0a84ff;--good:#18a058;--warn:#e6a23c;--bad:#e5484d}
+@media(prefers-color-scheme:dark){:root{--bg:#101418;--card:#1a2027;--text:#eef2f6;--muted:#9aa6b2;--line:#2a333d}}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text)}
+main{max-width:760px;margin:0 auto;padding:32px 18px 56px}h1{font-size:32px;margin:0 0 8px}.sub{color:var(--muted);line-height:1.6;margin:0 0 24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;margin:16px 0;box-shadow:0 8px 30px rgba(0,0,0,.05)}
+button{border:0;border-radius:999px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;padding:13px 24px;cursor:pointer}button:disabled{opacity:.55}
+.score{font-size:64px;font-weight:800;line-height:1}.level{font-size:20px;font-weight:700;margin-top:8px}.muted{color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.item{border:1px solid var(--line);border-radius:14px;padding:14px}.k{color:var(--muted);font-size:13px}.v{font-weight:650;margin-top:5px;word-break:break-all}
+.bar{height:12px;background:var(--line);border-radius:99px;overflow:hidden;margin:18px 0 6px}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--good),var(--warn),var(--bad));transition:width .6s}
+ul{line-height:1.8;padding-left:20px}.small{font-size:13px;color:var(--muted);line-height:1.7}code{font-family:ui-monospace,monospace}
+</style>
+</head>
+<body><main>
+<h1>IP 纯净度自检</h1>
+<p class="sub">一键查看当前出口 IP 更像住宅宽带、移动网络，还是机房 / 代理。适合在登录重要账号、跑 AI 工具或切换节点后快速自检。</p>
+<div class="card">
+<button id="run">开始自检</button>
+<span id="status" class="muted" style="margin-left:12px">尚未检测</span>
+<div class="bar"><i id="bar"></i></div>
+<div class="score" id="score">--</div>
+<div class="level" id="level">等待检测</div>
+<p class="muted" id="advice">分数越低，通常越接近普通家庭宽带；分数越高，越容易被网站当作机房或代理流量。</p>
+</div>
+<div class="card"><h2>检测结果</h2><div class="grid" id="grid"><div class="item"><div class="k">状态</div><div class="v">点击上方按钮开始</div></div></div></div>
+<div class="card"><h2>判断依据</h2><ul id="reasons"><li>检测后这里会逐条说明加分和减分原因。</li></ul>
+<p class="small">说明：这是基于公开 IP 归属数据的启发式评分，不是任何平台的官方风控结论。住宅 IP 也可能被滥用，机房 IP 也不等于有问题；请结合账号用途判断。检测会向公开 IP 查询服务发送你的出口 IP，这是查询归属所必需的。</p></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'未知').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function getJSON(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw new Error(url+' '+r.status);return r.json()}
+async function detect(){
+ $('run').disabled=true;$('status').textContent='检测中…';
+ try{
+  let d=null,source='';
+  try{d=await getJSON('https://ipwho.is/');source='ipwho.is';if(!d.success)throw new Error('lookup failed')}
+  catch(e){const a=await getJSON('https://ipapi.co/json/');source='ipapi.co';d={ip:a.ip,country:a.country_name,region:a.region,city:a.city,connection:{isp:a.org,org:a.org,asn:a.asn},timezone:{id:a.timezone}}}
+  const conn=d.connection||{};const text=[conn.isp,conn.org,conn.domain,d.isp,d.org].filter(Boolean).join(' ').toLowerCase();
+  let score=35;const reasons=[];
+  const dc=/(amazon|aws|google cloud|microsoft|azure|cloudflare|digitalocean|linode|vultr|ovh|hetzner|oracle|alibaba|tencent cloud|hosting|datacenter|data center|server|vps|cloud)/;
+  const proxy=/(vpn|proxy|tor|mullvad|nord|expressvpn|surfshark|private internet|windscribe|proton)/;
+  const mobile=/(mobile|cellular|wireless|telecom|unicom|cmcc|china mobile|verizon|t-mobile|at&t)/;
+  const residential=/(broadband|fiber|fibre|cable|dsl|residential|comcast|xfinity|spectrum|cox|frontier|centurylink)/;
+  if(dc.test(text)){score+=42;reasons.push('运营商名称带有云厂商 / 机房特征（+42）')}else{score-=12;reasons.push('运营商名称未见明显云厂商 / 机房特征（-12）')}
+  if(proxy.test(text)){score+=28;reasons.push('运营商名称带有 VPN / 代理特征（+28）')}
+  if(mobile.test(text)){score-=8;reasons.push('更像移动 / 电信网络出口（-8）')}
+  if(residential.test(text)){score-=16;reasons.push('更像家庭宽带运营商（-16）')}
+  if(d.security&&d.security.proxy){score+=25;reasons.push('数据源标记为代理（+25）')}
+  if(d.security&&d.security.vpn){score+=25;reasons.push('数据源标记为 VPN（+25）')}
+  if(d.security&&d.security.tor){score+=35;reasons.push('数据源标记为 Tor（+35）')}
+  if(d.security&&d.security.hosting){score+=30;reasons.push('数据源标记为托管 / 机房（+30）')}
+  score=Math.max(0,Math.min(100,Math.round(score)));
+  const level=score<25?'极度纯净':score<45?'比较纯净':score<65?'中性 / 需留意':score<85?'风险偏高':'极度风险';
+  const advice=score<45?'更接近普通用户出口，适合日常登录与 AI 工具使用；仍不要在同一 IP 上批量注册账号。':score<65?'可能是共享出口或小型运营商，重要账号登录前建议再换一个节点对比。':'更像机房、代理或 VPN 出口，容易触发验证码、登录墙和账号风控，不建议用于重要账号。';
+  $('score').textContent=score;$('level').textContent=level;$('advice').textContent=advice;$('bar').style.width=score+'%';$('status').textContent='检测完成 · 数据源 '+source;
+  const rows=[['出口 IP',d.ip],['国家 / 地区',d.country],['省 / 州',d.region],['城市',d.city],['运营商',conn.isp||d.isp],['组织',conn.org||d.org],['ASN',conn.asn],['时区',(d.timezone&&d.timezone.id)||d.timezone]];
+  $('grid').innerHTML=rows.map(r=>'<div class="item"><div class="k">'+esc(r[0])+'</div><div class="v">'+esc(r[1])+'</div></div>').join('');
+  $('reasons').innerHTML=reasons.map(r=>'<li>'+esc(r)+'</li>').join('');
+ }catch(e){$('status').textContent='检测失败';$('level').textContent='没查到';$('advice').textContent='公开查询服务暂时不可用，换个网络或稍后再试。';}
+ $('run').disabled=false;
+}
+$('run').addEventListener('click',detect);detect();
+</script></body></html>
