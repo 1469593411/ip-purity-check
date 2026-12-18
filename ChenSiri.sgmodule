@@ -1,13 +1,22 @@
 #!name=ChenSiri 大模型
-#!desc=国行 Siri 换大模型：拦截千问请求转发到你配置的 OpenAI 兼容模型。面板在 iOS 设置 > 千问 > 反馈与申诉。脚本在自己仓库，不锁定他人分支。
+#!desc=国行 Siri 换大模型：拦截千问请求转发到你配置的 OpenAI 兼容模型。面板：Safari 打开 http://chen.box，或 iOS 设置 > 千问 > 反馈与申诉。脚本在自己仓库，不锁定他人分支。
 #!author=CHEN
 #!system=ios
 #!category=AI
-#!version=1.0.0
+#!version=1.1.0
+
+[General]
+force-http-engine-hosts = %APPEND% chen.box, *.chen.box
+
+[Host]
+chen.box = 198.18.41.230
+
+[Rule]
+DOMAIN-SUFFIX,chen.box,DIRECT
 
 [Script]
 ChenSiri.request = type=http-request,pattern=^https:\/\/prod-yabuli\.qianwen\.com\/v1\/sessions\/(?:[\w-]+\/)?responses(?:\?.*)?$,script-path=https://raw.githubusercontent.com/1469593411/ip-purity-check/main/ChenSiri.request.js,requires-body=true,max-size=4194304,timeout=70,engine=webview
-ChenSiri.panel = type=http-request,pattern=^https:\/\/oauth2-open\.qianwen\.com(?:\/gateway\/oauth\/banned(?:\?.*)?|\/chen-siri\/.*)$,script-path=https://raw.githubusercontent.com/1469593411/ip-purity-check/main/ChenSiri.panel.js,requires-body=true,max-size=262144,timeout=30,engine=webview
+ChenSiri.panel = type=http-request,pattern=^https?:\/\/(?:chen\.box(?:\/.*)?|oauth2-open\.qianwen\.com(?:\/gateway\/oauth\/banned(?:\?.*)?|\/chen-siri\/.*))$,script-path=https://raw.githubusercontent.com/1469593411/ip-purity-check/main/ChenSiri.panel.js,requires-body=true,max-size=262144,timeout=30,engine=webview
 
 [MITM]
-hostname = %APPEND% prod-yabuli.qianwen.com, oauth2-open.qianwen.com
+hostname = %APPEND% prod-yabuli.qianwen.com, oauth2-open.qianwen.com, chen.box, *.chen.box

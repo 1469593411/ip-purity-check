@@ -70,10 +70,10 @@
     var preset = PRESETS.filter(function (p) { return p[0] === cur; })[0] || PRESETS[0];
     return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ChenSiri</title><style>' +
-      "*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#f2f2f7;color:#1c1c1e}" +
-      "@media(prefers-color-scheme:dark){body{background:#000;color:#f2f2f7}.card{background:#1c1c1e!important}input,textarea{background:#2c2c2e!important;color:#f2f2f7!important;border-color:#3a3a3c!important}.chip{background:#2c2c2e!important;color:#f2f2f7!important}}" +
-      ".wrap{max-width:560px;margin:auto;padding:28px 16px 40px}h1{font-size:28px;margin:0 0 4px}.sub{color:#8e8e93;margin:0 0 20px;font-size:14px}" +
-      ".card{background:#fff;border-radius:16px;padding:18px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.06)}" +
+      "*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:linear-gradient(180deg,#eef4ff,#f2f2f7 220px);color:#1c1c1e}" +
+      "@media(prefers-color-scheme:dark){body{background:linear-gradient(180deg,#0a1a33,#000 220px);color:#f2f2f7}.card{background:#1c1c1e!important}input,textarea{background:#2c2c2e!important;color:#f2f2f7!important;border-color:#3a3a3c!important}.chip{background:#2c2c2e!important;color:#f2f2f7!important}}" +
+      ".wrap{max-width:560px;margin:auto;padding:36px 16px 40px}.logo{width:56px;height:56px;border-radius:16px;background:linear-gradient(135deg,#007aff,#5856d6);color:#fff;font-size:28px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-bottom:14px;box-shadow:0 8px 20px rgba(0,122,255,.35)}h1{font-size:30px;margin:0 0 4px;letter-spacing:-.5px}.sub{color:#8e8e93;margin:0 0 22px;font-size:14px}" +
+      ".card{background:#fff;border-radius:20px;padding:20px;margin-bottom:16px;box-shadow:0 4px 16px rgba(0,0,0,.06)}" +
       ".label{font-size:13px;color:#8e8e93;margin:14px 0 6px}.label:first-child{margin-top:0}" +
       "input,textarea{width:100%;padding:12px;border:1px solid #d1d1d6;border-radius:10px;font-size:16px;background:#fff}" +
       ".chips{display:flex;flex-wrap:wrap;gap:8px}.chip{border:0;padding:9px 14px;border-radius:999px;background:#e5e5ea;font-size:15px}" +
@@ -81,7 +81,7 @@
       ".btn{flex:1;border:0;border-radius:12px;padding:14px;font-size:17px;background:#e5e5ea;color:#1c1c1e}" +
       ".btn.primary{background:#007aff;color:#fff}.msg{border-radius:12px;padding:12px 14px;margin-bottom:16px;background:#e8f5e9;color:#1b5e20;font-size:15px}" +
       ".msg.err{background:#fdecea;color:#b71c1c}.hint{color:#8e8e93;font-size:13px;line-height:1.6}" +
-      "</style></head><body><div class=\"wrap\"><h1>Siri 大模型</h1><p class=\"sub\">国行 Siri 换成你自己的模型 · 配置只存在本机</p>" +
+      "</style></head><body><div class=\"wrap\"><div class=\"logo\">S</div><h1>Siri 大模型</h1><p class=\"sub\">国行 Siri 换成你自己的模型 · 配置只存在本机 · chen.box</p>" +
       (msg ? '<div class="msg">' + esc(msg) + "</div>" : "") +
       '<div id="tip"></div><form id="f" method="POST" action="/chen-siri/save">' +
       '<div class="card"><div class="label">服务商预设</div><div class="chips">' + chips + "</div>" +
