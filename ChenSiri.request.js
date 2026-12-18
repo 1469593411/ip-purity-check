@@ -2,6 +2,7 @@
 // 按千问 SSE 格式返回。配置读持久化键 ChenSiriSettings（面板写入）。
 (function () {
   var KEY = "ChenSiriSettings";
+  var UKEY = "ChenSiriUsage"; // 本地用量统计：{total:{req,p,c,models:{}},days:{日期:{req,p,c,models:{}}}}
   var req = typeof $request !== "undefined" ? $request : {};
   var finished = false;
   function finish(payload) { if (!finished) { finished = true; $done(payload); } }
@@ -96,6 +97,29 @@
     out += frame("session.response.done", { notices: [], session_id: sid, created_at: now, model: model, id: rid, choices: [completed], object: "session.response" });
     return out;
   }
+  // 记录一次用量：上游 usage 的 prompt/completion tokens，按天+总计+模型累计
+  function recordUsage(model, usage) {
+    try {
+      var p = Math.max(0, Math.round((usage && (usage.prompt_tokens != null ? usage.prompt_tokens : usage.input_tokens)) || 0));
+      var c = Math.max(0, Math.round((usage && (usage.completion_tokens != null ? usage.completion_tokens : usage.output_tokens)) || 0));
+      var u = {};
+      try { u = JSON.parse($persistentStore.read(UKEY) || "{}") || {}; } catch (e) {}
+      if (!u.total) u.total = { req: 0, p: 0, c: 0, models: {} };
+      if (!u.days) u.days = {};
+      var d = new Date();
+      var day = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+      if (!u.days[day]) u.days[day] = { req: 0, p: 0, c: 0, models: {} };
+      [u.total, u.days[day]].forEach(function (bucket) {
+        bucket.req += 1; bucket.p += p; bucket.c += c;
+        if (!bucket.models) bucket.models = {};
+        var m = bucket.models[model] || (bucket.models[model] = { req: 0, p: 0, c: 0 });
+        m.req += 1; m.p += p; m.c += c;
+      });
+      var keys = Object.keys(u.days).sort(); // 只留最近 60 天，防无限膨胀
+      while (keys.length > 60) delete u.days[keys.shift()];
+      $persistentStore.write(JSON.stringify(u), UKEY);
+    } catch (e) {}
+  }
   function reply(answer, summary, resumed, sessionId) {
     finish({ response: { status: 200, headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache" }, body: sseBody(answer, summary, resumed, sessionId) } });
   }
@@ -124,6 +148,7 @@
     try { json = JSON.parse(data); } catch (e) {}
     var content = json && json.choices && json.choices[0] && json.choices[0].message && json.choices[0].message.content;
     if (status >= 200 && status < 300 && typeof content === "string" && content) {
+      recordUsage(cfg.model, json.usage); // 无 usage 字段时只记请求次数，token 记 0
       return reply(content, summary, resumed, sessionId);
     }
     var detail = (json && json.error && json.error.message) || String(data || "").slice(0, 200);

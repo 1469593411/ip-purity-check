@@ -2,6 +2,62 @@
 // 入口：http://chen.box 或 iOS 设置 > 千问 > 反馈与申诉，配置存持久化键 ChenSiriSettings。
 (function () {
   var KEY = "ChenSiriSettings";
+  var UKEY = "ChenSiriUsage";
+  // 常见模型单价（USD / 百万 token，输入/输出），仅作本地估算，以官方定价为准
+  var PRICES = [
+    [/gemini-helium|gemini-4-hydrogen/, 1.5, 7.5],
+    [/gemini-4-carbon/, 4, 20],
+    [/gemini-4-neon/, 3, 15],
+    [/gemini-3\.8-flash|gemini-3\.6-flash/, 0.75, 3.75],
+    [/flash-lite/, 0.3, 2.5],
+    [/gemini.*flash/, 0.75, 3.75],
+    [/deepseek/, 0.27, 1.1],
+    [/gpt-.*mini|luna/, 0.25, 2],
+    [/gpt-/, 1.25, 10],
+    [/claude.*sonnet/, 3, 15],
+    [/claude.*haiku/, 1, 5]
+  ];
+  function priceOf(model) {
+    for (var i = 0; i < PRICES.length; i++) if (PRICES[i][0].test(model)) return PRICES[i];
+    return null;
+  }
+  function costOf(bucket) { // 按模型 token × 单价估算，未知单价模型不计入
+    var cost = 0, unknown = false, models = (bucket && bucket.models) || {};
+    Object.keys(models).forEach(function (m) {
+      var pr = priceOf(m);
+      if (!pr) { unknown = true; return; }
+      cost += models[m].p / 1e6 * pr[1] + models[m].c / 1e6 * pr[2];
+    });
+    return { cost: cost, unknown: unknown };
+  }
+  function readUsage() {
+    var u = {};
+    try { u = JSON.parse($persistentStore.read(UKEY) || "{}") || {}; } catch (e) {}
+    var d = new Date();
+    var day = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+    return { today: (u.days && u.days[day]) || { req: 0, p: 0, c: 0, models: {} }, total: u.total || { req: 0, p: 0, c: 0, models: {} } };
+  }
+  function fmt(n) { return String(n || 0).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
+  function usageCard() {
+    var u = readUsage();
+    function block(title, b) {
+      var co = costOf(b);
+      return '<div class="stat"><div class="stat-t">' + title + "</div>" +
+        '<div class="stat-n">' + fmt(b.req) + '<span> 次请求</span></div>' +
+        '<div class="stat-d">输入 ' + fmt(b.p) + " · 输出 " + fmt(b.c) + " tokens</div>" +
+        '<div class="stat-d">估算花费 <b>$' + co.cost.toFixed(4) + "</b>" + (co.unknown ? "（含未知单价模型，未计入）" : "") + "</div></div>";
+    }
+    var models = Object.keys(u.total.models || {}).sort(function (a, b) { return u.total.models[b].req - u.total.models[a].req; });
+    var rows = models.map(function (m) {
+      var b = u.total.models[m], pr = priceOf(m);
+      var cost = pr ? "$" + (b.p / 1e6 * pr[1] + b.c / 1e6 * pr[2]).toFixed(4) : "单价未知";
+      return '<div class="urow"><span class="umodel">' + esc(m) + '</span><span>' + fmt(b.req) + " 次 · " + fmt(b.p + b.c) + " tokens · " + cost + "</span></div>";
+    }).join("");
+    return '<div class="card"><h2>本地用量统计</h2><p class="desc">只统计经 ChenSiri 的对话，存本机。花费按内置单价表估算，不是官方账单，查不到真实余额。</p>' +
+      '<div class="stats">' + block("今日", u.today) + block("累计", u.total) + "</div>" +
+      (rows ? '<div class="label">按模型（累计）</div>' + rows : '<p class="desc">暂无记录，问一次 Siri 后这里会出现。</p>') +
+      '<div class="row"><button type="button" class="btn" id="usageReset">清零统计</button></div></div>';
+  }
   var req = typeof $request !== "undefined" ? $request : {};
   var url = req.url || "";
   var PRESETS = [
@@ -81,6 +137,11 @@
     return;
   }
 
+  if (url.indexOf("/chen-siri/usage/reset") > -1 && (req.method || "").toUpperCase() === "POST") {
+    $persistentStore.write("{}", UKEY);
+    return done(200, "application/json", JSON.stringify({ ok: true, msg: "用量统计已清零" }));
+  }
+
   if (url.indexOf("/chen-siri/save") > -1 && (req.method || "").toUpperCase() === "POST") {
     var s = parseForm(req.body);
     $persistentStore.write(JSON.stringify({
@@ -126,6 +187,11 @@
       ".msg{border-radius:14px;padding:13px 15px;margin-bottom:14px;background:#dcfce7;color:#166534;font-size:15px;line-height:1.5}" +
       "@media(prefers-color-scheme:dark){.msg{background:#14532d;color:#bbf7d0}.msg.err{background:#7f1d1d;color:#fecaca}}" +
       ".msg.err{background:#fee2e2;color:#991b1b}.hint{color:var(--sub);font-size:13px;line-height:1.7}" +
+      ".stats{display:flex;gap:10px}.stat{flex:1;background:var(--field);border:1px solid var(--line);border-radius:14px;padding:14px}" +
+      ".stat-t{font-size:13px;font-weight:600;color:var(--sub)}.stat-n{font-size:26px;font-weight:800;margin:4px 0}.stat-n span{font-size:13px;font-weight:500;color:var(--sub)}" +
+      ".stat-d{font-size:13px;color:var(--sub);line-height:1.7}" +
+      ".urow{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:13px;color:var(--sub)}" +
+      ".umodel{color:var(--text);font-weight:600;word-break:break-all}" +
       ".foot{text-align:center;color:var(--sub);font-size:12px;margin-top:6px}";
     return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ChenSiri</title><style>' + css + "</style></head><body>" +
@@ -153,6 +219,7 @@
       '<div class="row"><button type="button" class="btn" id="models">拉取模型</button>' +
       '<button type="button" class="btn" id="test">测试连接</button>' +
       '<button type="submit" class="btn primary">保存配置</button></div></div></form>' +
+      usageCard() +
       '<div class="card hint"><b>用法</b>：保存后对 Siri 说「问千问，你是什么模型」。<br>' +
       "<b>注意</b>：问题会同时发给千问和你配置的模型；Key 只存在本机小火箭里，不用时关掉模块。</div>" +
       '<div class="foot">ChenSiri · 脚本在你自己的仓库</div></div>' +
@@ -183,6 +250,11 @@
       "j.models.forEach(function(id){var o=document.createElement('option');o.value=id;o.textContent=id;sel.appendChild(o);});" +
       "setModel(modelInput.value);}})" +
       ".catch(function(e){tipMsg(false,'拉取失败：'+e);});};" +
+      "document.getElementById('usageReset').onclick=function(){" +
+      "if(!confirm('清零全部用量统计？'))return;" +
+      "fetch('/chen-siri/usage/reset',{method:'POST'}).then(function(r){return r.json()})" +
+      ".then(function(j){tipMsg(j.ok,j.msg);setTimeout(function(){location.reload();},600);})" +
+      ".catch(function(e){tipMsg(false,'清零失败：'+e);});};" +
       "</script></body></html>";
   }
   return done(200, "text/html; charset=utf-8", page(""));
