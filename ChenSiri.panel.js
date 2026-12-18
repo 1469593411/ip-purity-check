@@ -1,5 +1,5 @@
 // ChenSiri 设置面板（自写，SAIR 风格 UI，无框架无外部资源）
-// 借用 iOS 设置 > 千问 > 反馈与申诉 的地址返回本地面板，配置存持久化键 ChenSiriSettings。
+// 入口：http://chen.box 或 iOS 设置 > 千问 > 反馈与申诉，配置存持久化键 ChenSiriSettings。
 (function () {
   var KEY = "ChenSiriSettings";
   var req = typeof $request !== "undefined" ? $request : {};
@@ -31,7 +31,6 @@
     return u + "/chat/completions";
   }
 
-  // 测试连接：用表单当前值发一条最小对话请求
   if (url.indexOf("/chen-siri/test") > -1 && (req.method || "").toUpperCase() === "POST") {
     var f = parseForm(req.body);
     var target = chatUrl(f.endpoint);
@@ -51,7 +50,6 @@
     return;
   }
 
-  // 拉取模型列表：endpoint 推导 /models
   if (url.indexOf("/chen-siri/models") > -1 && (req.method || "").toUpperCase() === "POST") {
     var mf = parseForm(req.body);
     var base = String(mf.endpoint || "").trim().replace(/\/+$/, "").replace(/\/chat\/completions$/i, "");
@@ -78,7 +76,7 @@
         });
       } catch (e) {}
       ids.sort();
-      done(200, "application/json", JSON.stringify({ ok: true, models: ids, msg: "共 " + ids.length + " 个模型，点选填入" }));
+      done(200, "application/json", JSON.stringify({ ok: true, models: ids, msg: "共 " + ids.length + " 个模型，在下拉框里选" }));
     });
     return;
   }
@@ -100,63 +98,91 @@
       return '<button type="button" class="chip' + (cur === p[0] ? " on" : "") + '" data-p="' + p[0] + '" data-e="' + esc(p[2]) + '" data-m="' + esc(p[3]) + '">' + p[1] + "</button>";
     }).join("");
     var preset = PRESETS.filter(function (p) { return p[0] === cur; })[0] || PRESETS[0];
+    var model = s.model || preset[3];
+    var css =
+      ":root{--bg:#f2f4f8;--card:#fff;--text:#111827;--sub:#6b7280;--line:#e5e7eb;--field:#f9fafb;--accent:#2563eb;--accent2:#7c3aed}" +
+      "@media(prefers-color-scheme:dark){:root{--bg:#0b0f17;--card:#151b28;--text:#f3f4f6;--sub:#9ca3af;--line:#263044;--field:#0f1622}}" +
+      "*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}" +
+      "body{margin:0;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','Helvetica Neue',sans-serif;background:var(--bg);color:var(--text)}" +
+      ".hero{background:linear-gradient(135deg,#1d4ed8,#7c3aed 60%,#db2777);color:#fff;padding:44px 20px 64px}" +
+      ".hero-in{max-width:600px;margin:auto;display:flex;gap:16px;align-items:center}" +
+      ".logo{width:60px;height:60px;flex:none;border-radius:18px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:800}" +
+      "h1{margin:0;font-size:28px;letter-spacing:-.5px}.sub{margin:4px 0 0;opacity:.85;font-size:14px;line-height:1.5}" +
+      ".wrap{max-width:600px;margin:-44px auto 0;padding:0 16px 44px;position:relative}" +
+      ".card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;margin-bottom:14px;box-shadow:0 10px 30px rgba(15,23,42,.08)}" +
+      ".card h2{margin:0 0 4px;font-size:17px}.card .desc{margin:0 0 16px;color:var(--sub);font-size:13px;line-height:1.6}" +
+      ".label{font-size:13px;font-weight:600;color:var(--sub);margin:16px 0 7px;letter-spacing:.02em}.label:first-of-type{margin-top:0}" +
+      "input,textarea,select{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:12px;font-size:16px;background:var(--field);color:var(--text);outline:none;appearance:none;-webkit-appearance:none}" +
+      "input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(37,99,235,.18);background:var(--card)}" +
+      "textarea{resize:vertical;font-family:inherit}" +
+      ".select-wrap{position:relative}.select-wrap:after{content:'';position:absolute;right:16px;top:50%;width:9px;height:9px;border-right:2px solid var(--sub);border-bottom:2px solid var(--sub);transform:translateY(-70%) rotate(45deg);pointer-events:none}" +
+      "select{padding-right:40px}" +
+      ".chips{display:flex;flex-wrap:wrap;gap:8px}" +
+      ".chip{border:1px solid var(--line);padding:9px 15px;border-radius:999px;background:var(--field);color:var(--text);font-size:15px;font-weight:500}" +
+      ".chip.on{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;color:#fff;font-weight:600}" +
+      ".row{display:flex;gap:10px;margin-top:20px}" +
+      ".btn{flex:1;border:1px solid var(--line);border-radius:14px;padding:14px 6px;font-size:16px;font-weight:600;background:var(--field);color:var(--text)}" +
+      ".btn:active{opacity:.75}.btn.primary{flex:1.3;border:0;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 8px 20px rgba(37,99,235,.35)}" +
+      ".msg{border-radius:14px;padding:13px 15px;margin-bottom:14px;background:#dcfce7;color:#166534;font-size:15px;line-height:1.5}" +
+      "@media(prefers-color-scheme:dark){.msg{background:#14532d;color:#bbf7d0}.msg.err{background:#7f1d1d;color:#fecaca}}" +
+      ".msg.err{background:#fee2e2;color:#991b1b}.hint{color:var(--sub);font-size:13px;line-height:1.7}" +
+      ".foot{text-align:center;color:var(--sub);font-size:12px;margin-top:6px}";
     return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">' +
-      '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ChenSiri</title><style>' +
-      "*{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:linear-gradient(180deg,#eef4ff,#f2f2f7 220px);color:#1c1c1e}" +
-      "@media(prefers-color-scheme:dark){body{background:linear-gradient(180deg,#0a1a33,#000 220px);color:#f2f2f7}.card{background:#1c1c1e!important}input,textarea{background:#2c2c2e!important;color:#f2f2f7!important;border-color:#3a3a3c!important}.chip{background:#2c2c2e!important;color:#f2f2f7!important}}" +
-      ".wrap{max-width:560px;margin:auto;padding:36px 16px 40px}.logo{width:56px;height:56px;border-radius:16px;background:linear-gradient(135deg,#007aff,#5856d6);color:#fff;font-size:28px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-bottom:14px;box-shadow:0 8px 20px rgba(0,122,255,.35)}h1{font-size:30px;margin:0 0 4px;letter-spacing:-.5px}.sub{color:#8e8e93;margin:0 0 22px;font-size:14px}" +
-      ".card{background:#fff;border-radius:20px;padding:20px;margin-bottom:16px;box-shadow:0 4px 16px rgba(0,0,0,.06)}" +
-      ".label{font-size:13px;color:#8e8e93;margin:14px 0 6px}.label:first-child{margin-top:0}" +
-      "input,textarea{width:100%;padding:12px;border:1px solid #d1d1d6;border-radius:10px;font-size:16px;background:#fff}" +
-      ".chips{display:flex;flex-wrap:wrap;gap:8px}.chip{border:0;padding:9px 14px;border-radius:999px;background:#e5e5ea;font-size:15px}" +
-      ".chip.on{background:#007aff;color:#fff}.row{display:flex;gap:10px;margin-top:18px}" +
-      ".btn{flex:1;border:0;border-radius:12px;padding:14px;font-size:17px;background:#e5e5ea;color:#1c1c1e}" +
-      ".btn.primary{background:#007aff;color:#fff}.msg{border-radius:12px;padding:12px 14px;margin-bottom:16px;background:#e8f5e9;color:#1b5e20;font-size:15px}" +
-      ".msg.err{background:#fdecea;color:#b71c1c}.hint{color:#8e8e93;font-size:13px;line-height:1.6}" +
-      "</style></head><body><div class=\"wrap\"><div class=\"logo\">S</div><h1>Siri 大模型</h1><p class=\"sub\">国行 Siri 换成你自己的模型 · 配置只存在本机 · chen.box</p>" +
+      '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ChenSiri</title><style>' + css + "</style></head><body>" +
+      '<div class="hero"><div class="hero-in"><div class="logo">S</div><div><h1>Siri 大模型</h1>' +
+      '<p class="sub">国行 Siri 换成你自己的模型<br>配置只存在本机 · chen.box</p></div></div></div>' +
+      '<div class="wrap">' +
       (msg ? '<div class="msg">' + esc(msg) + "</div>" : "") +
       '<div id="tip"></div><form id="f" method="POST" action="/chen-siri/save">' +
-      '<div class="card"><div class="label">服务商预设</div><div class="chips">' + chips + "</div>" +
+      '<div class="card"><h2>模型配置</h2><p class="desc">选服务商预设自动填接口，再填 Key，拉取模型后在下拉框里选。</p>' +
+      '<div class="label">服务商预设</div><div class="chips">' + chips + "</div>" +
       '<input type="hidden" name="provider" id="provider" value="' + esc(cur) + '">' +
       '<div class="label">接口地址 endpoint（OpenAI 兼容）</div>' +
-      '<input name="endpoint" id="endpoint" value="' + esc(s.endpoint || preset[2]) + '" placeholder="https://.../v1/chat/completions" autocapitalize="off" autocorrect="off">' +
+      '<input name="endpoint" id="endpoint" value="' + esc(s.endpoint || preset[2]) + '" placeholder="https://.../v1/chat/completions" autocapitalize="off" autocorrect="off" spellcheck="false">' +
       '<div class="label">API Key</div>' +
-      '<input name="key" id="key" type="password" value="' + esc(s.key) + '" placeholder="sk-..." autocapitalize="off" autocorrect="off">' +
-      '<div class="label">模型名</div>' +
-      '<input name="model" id="model" value="' + esc(s.model || preset[3]) + '" placeholder="gemini-helium" autocapitalize="off" autocorrect="off">' +
-      '<div id="mlist" style="margin-top:10px"></div>' +
+      '<input name="key" id="key" type="password" value="' + esc(s.key) + '" placeholder="sk-... / AIzaSy..." autocapitalize="off" autocorrect="off" spellcheck="false">' +
+      '<div class="label">模型（下拉选择）</div>' +
+      '<div class="select-wrap"><select id="modelSelect">' +
+      '<option value="">先点下方「拉取模型」，再在这里选</option>' +
+      (model ? '<option value="' + esc(model) + '" selected>' + esc(model) + "</option>" : "") +
+      "</select></div>" +
+      '<div class="label">模型名（可手动输入）</div>' +
+      '<input name="model" id="model" value="' + esc(model) + '" placeholder="gemini-helium" autocapitalize="off" autocorrect="off" spellcheck="false">' +
       '<div class="label">系统提示词（可选）</div>' +
       '<textarea name="system" rows="2" placeholder="你是 Siri，回答简洁口语化">' + esc(s.system) + "</textarea>" +
       '<div class="row"><button type="button" class="btn" id="models">拉取模型</button>' +
       '<button type="button" class="btn" id="test">测试连接</button>' +
-      '<button type="submit" class="btn primary">保存</button></div></div></form>' +
-      '<div class="card hint">用法：保存后对 Siri 说「问千问，你是什么模型」。<br>' +
-      "注意：问题会同时发给千问和你配置的模型；Key 只存在本机小火箭里，不用时关掉模块。</div></div>" +
+      '<button type="submit" class="btn primary">保存配置</button></div></div></form>' +
+      '<div class="card hint"><b>用法</b>：保存后对 Siri 说「问千问，你是什么模型」。<br>' +
+      "<b>注意</b>：问题会同时发给千问和你配置的模型；Key 只存在本机小火箭里，不用时关掉模块。</div>" +
+      '<div class="foot">ChenSiri · 脚本在你自己的仓库</div></div>' +
       "<script>" +
       "var chips=document.querySelectorAll('.chip');" +
+      "var sel=document.getElementById('modelSelect');var modelInput=document.getElementById('model');" +
+      "function setModel(v){modelInput.value=v;var found=false;" +
+      "for(var i=0;i<sel.options.length;i++){if(sel.options[i].value===v){sel.selectedIndex=i;found=true;break;}}" +
+      "if(!found&&v){var o=document.createElement('option');o.value=v;o.textContent=v;sel.appendChild(o);sel.value=v;}}" +
+      "sel.onchange=function(){if(sel.value)modelInput.value=sel.value;};" +
+      "modelInput.oninput=function(){for(var i=0;i<sel.options.length;i++){if(sel.options[i].value===modelInput.value){sel.selectedIndex=i;return;}}sel.selectedIndex=0;};" +
       "chips.forEach(function(c){c.onclick=function(){chips.forEach(function(x){x.classList.remove('on')});c.classList.add('on');" +
       "document.getElementById('provider').value=c.dataset.p;" +
       "if(c.dataset.e)document.getElementById('endpoint').value=c.dataset.e;" +
-      "if(c.dataset.m)document.getElementById('model').value=c.dataset.m;}});" +
-      "document.getElementById('test').onclick=function(){var tip=document.getElementById('tip');" +
-      "tip.innerHTML='<div class=\"msg\">测试中…</div>';" +
+      "if(c.dataset.m)setModel(c.dataset.m);}});" +
+      "function tipMsg(ok,msg){document.getElementById('tip').innerHTML='<div class=\"msg'+(ok?'':' err')+'\">'+msg+'</div>';" +
+      "window.scrollTo({top:0,behavior:'smooth'});}" +
+      "document.getElementById('test').onclick=function(){tipMsg(true,'测试中…');" +
       "var body=new URLSearchParams(new FormData(document.getElementById('f'))).toString();" +
       "fetch('/chen-siri/test',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body})" +
-      ".then(function(r){return r.json()}).then(function(j){" +
-      "tip.innerHTML='<div class=\"msg'+(j.ok?'':' err')+'\">'+j.msg+'</div>';})" +
-      ".catch(function(e){tip.innerHTML='<div class=\"msg err\">测试失败：'+e+'</div>';});};" +
-      "document.getElementById('models').onclick=function(){var tip=document.getElementById('tip');var ml=document.getElementById('mlist');" +
-      "tip.innerHTML='<div class=\"msg\">拉取中…</div>';ml.innerHTML='';" +
+      ".then(function(r){return r.json()}).then(function(j){tipMsg(j.ok,j.msg);})" +
+      ".catch(function(e){tipMsg(false,'测试失败：'+e);});};" +
+      "document.getElementById('models').onclick=function(){tipMsg(true,'拉取中…');" +
       "var body=new URLSearchParams(new FormData(document.getElementById('f'))).toString();" +
       "fetch('/chen-siri/models',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body})" +
-      ".then(function(r){return r.json()}).then(function(j){" +
-      "tip.innerHTML='<div class=\"msg'+(j.ok?'':' err')+'\">'+j.msg+'</div>';" +
-      "if(j.ok&&j.models){ml.innerHTML='<div class=\"chips\">'+j.models.map(function(id){" +
-      "return '<button type=\"button\" class=\"chip mchip\">'+id+'</button>';}).join('')+'</div>';" +
-      "ml.querySelectorAll('.mchip').forEach(function(b){b.onclick=function(){" +
-      "document.getElementById('model').value=b.textContent;" +
-      "ml.querySelectorAll('.mchip').forEach(function(x){x.classList.remove('on')});b.classList.add('on');};});}})" +
-      ".catch(function(e){tip.innerHTML='<div class=\"msg err\">拉取失败：'+e+'</div>';});};" +
+      ".then(function(r){return r.json()}).then(function(j){tipMsg(j.ok,j.msg);" +
+      "if(j.ok&&j.models&&j.models.length){sel.innerHTML='<option value=\"\">请选择模型（共 '+j.models.length+' 个）</option>';" +
+      "j.models.forEach(function(id){var o=document.createElement('option');o.value=id;o.textContent=id;sel.appendChild(o);});" +
+      "setModel(modelInput.value);}})" +
+      ".catch(function(e){tipMsg(false,'拉取失败：'+e);});};" +
       "</script></body></html>";
   }
   return done(200, "text/html; charset=utf-8", page(""));
