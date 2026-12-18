@@ -184,9 +184,12 @@
       ".row{display:flex;gap:10px;margin-top:20px}" +
       ".btn{flex:1;border:1px solid var(--line);border-radius:14px;padding:14px 6px;font-size:16px;font-weight:600;background:var(--field);color:var(--text)}" +
       ".btn:active{opacity:.75}.btn.primary{flex:1.3;border:0;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 8px 20px rgba(37,99,235,.35)}" +
-      ".msg{border-radius:14px;padding:13px 15px;margin-bottom:14px;background:#dcfce7;color:#166534;font-size:15px;line-height:1.5}" +
-      "@media(prefers-color-scheme:dark){.msg{background:#14532d;color:#bbf7d0}.msg.err{background:#7f1d1d;color:#fecaca}}" +
-      ".msg.err{background:#fee2e2;color:#991b1b}.hint{color:var(--sub);font-size:13px;line-height:1.7}" +
+      ".toast-wrap{position:fixed;top:calc(env(safe-area-inset-top,0px) + 14px);left:50%;transform:translateX(-50%);z-index:9999;width:max-content;max-width:min(92vw,480px);pointer-events:none}" +
+      ".toast{pointer-events:auto;cursor:pointer;border-radius:999px;padding:11px 18px;background:rgba(22,101,52,.94);color:#f0fdf4;font-size:15px;font-weight:600;line-height:1.45;text-align:center;box-shadow:0 12px 32px rgba(15,23,42,.28);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);opacity:0;transform:translateY(-12px) scale(.97);transition:opacity .25s ease,transform .25s ease;word-break:break-word}" +
+      ".toast.show{opacity:1;transform:translateY(0) scale(1)}" +
+      ".toast.err{background:rgba(153,27,27,.95);color:#fef2f2;border-radius:18px}" +
+      "@media(prefers-color-scheme:dark){.toast{background:rgba(20,83,45,.95);color:#bbf7d0}.toast.err{background:rgba(127,29,29,.95);color:#fecaca}}" +
+      ".hint{color:var(--sub);font-size:13px;line-height:1.7}" +
       ".stats{display:flex;gap:10px}.stat{flex:1;background:var(--field);border:1px solid var(--line);border-radius:14px;padding:14px}" +
       ".stat-t{font-size:13px;font-weight:600;color:var(--sub)}.stat-n{font-size:26px;font-weight:800;margin:4px 0}.stat-n span{font-size:13px;font-weight:500;color:var(--sub)}" +
       ".stat-d{font-size:13px;color:var(--sub);line-height:1.7}" +
@@ -197,9 +200,9 @@
       '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>ChenSiri</title><style>' + css + "</style></head><body>" +
       '<div class="hero"><div class="hero-in"><div class="logo">S</div><div><h1>Siri 大模型</h1>' +
       '<p class="sub">国行 Siri 换成你自己的模型<br>配置只存在本机 · chen.box</p></div></div></div>' +
+      '<div class="toast-wrap" id="toastWrap" aria-live="polite"></div>' +
       '<div class="wrap">' +
-      (msg ? '<div class="msg">' + esc(msg) + "</div>" : "") +
-      '<div id="tip"></div><form id="f" method="POST" action="/chen-siri/save">' +
+      '<form id="f" method="POST" action="/chen-siri/save">' +
       '<div class="card"><h2>模型配置</h2><p class="desc">选服务商预设自动填接口，再填 Key，拉取模型后在下拉框里选。</p>' +
       '<div class="label">服务商预设</div><div class="chips">' + chips + "</div>" +
       '<input type="hidden" name="provider" id="provider" value="' + esc(cur) + '">' +
@@ -235,14 +238,25 @@
       "document.getElementById('provider').value=c.dataset.p;" +
       "if(c.dataset.e)document.getElementById('endpoint').value=c.dataset.e;" +
       "if(c.dataset.m)setModel(c.dataset.m);}});" +
-      "function tipMsg(ok,msg){document.getElementById('tip').innerHTML='<div class=\"msg'+(ok?'':' err')+'\">'+msg+'</div>';" +
-      "window.scrollTo({top:0,behavior:'smooth'});}" +
-      "document.getElementById('test').onclick=function(){tipMsg(true,'测试中…');" +
+      "var toastTimer=null;" +
+      "function tipMsg(ok,msg,ms){var wrap=document.getElementById('toastWrap');" +
+      "wrap.innerHTML='';var t=document.createElement('div');" +
+      "t.className='toast'+(ok?'':' err');t.textContent=msg;" +
+      "t.onclick=function(){hideToast();};wrap.appendChild(t);" +
+      "requestAnimationFrame(function(){requestAnimationFrame(function(){t.classList.add('show');});});" +
+      "clearTimeout(toastTimer);" +
+      "var dur=(ms===undefined)?(ok?2600:4200):ms;" +
+      "if(dur>0)toastTimer=setTimeout(hideToast,dur);}" +
+      "function hideToast(){var t=document.querySelector('#toastWrap .toast');if(!t)return;" +
+      "t.classList.remove('show');setTimeout(function(){if(t.parentNode)t.parentNode.removeChild(t);},260);}" +
+      "var initialMsg=" + JSON.stringify(msg || "").replace(/</g, "\\u003c") + ";" +
+      "if(initialMsg)tipMsg(true,initialMsg,3200);" +
+      "document.getElementById('test').onclick=function(){tipMsg(true,'测试中…',0);" +
       "var body=new URLSearchParams(new FormData(document.getElementById('f'))).toString();" +
       "fetch('/chen-siri/test',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body})" +
       ".then(function(r){return r.json()}).then(function(j){tipMsg(j.ok,j.msg);})" +
       ".catch(function(e){tipMsg(false,'测试失败：'+e);});};" +
-      "document.getElementById('models').onclick=function(){tipMsg(true,'拉取中…');" +
+      "document.getElementById('models').onclick=function(){tipMsg(true,'拉取中…',0);" +
       "var body=new URLSearchParams(new FormData(document.getElementById('f'))).toString();" +
       "fetch('/chen-siri/models',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body})" +
       ".then(function(r){return r.json()}).then(function(j){tipMsg(j.ok,j.msg);" +
@@ -253,7 +267,7 @@
       "document.getElementById('usageReset').onclick=function(){" +
       "if(!confirm('清零全部用量统计？'))return;" +
       "fetch('/chen-siri/usage/reset',{method:'POST'}).then(function(r){return r.json()})" +
-      ".then(function(j){tipMsg(j.ok,j.msg);setTimeout(function(){location.reload();},600);})" +
+      ".then(function(j){tipMsg(j.ok,j.msg);setTimeout(function(){location.reload();},900);})" +
       ".catch(function(e){tipMsg(false,'清零失败：'+e);});};" +
       "</script></body></html>";
   }
