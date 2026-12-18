@@ -51,6 +51,38 @@
     return;
   }
 
+  // 拉取模型列表：endpoint 推导 /models
+  if (url.indexOf("/chen-siri/models") > -1 && (req.method || "").toUpperCase() === "POST") {
+    var mf = parseForm(req.body);
+    var base = String(mf.endpoint || "").trim().replace(/\/+$/, "").replace(/\/chat\/completions$/i, "");
+    if (!base || !mf.key) return done(200, "application/json", JSON.stringify({ ok: false, msg: "先填 endpoint 和 Key" }));
+    $httpClient.get({
+      url: base + "/models", timeout: 20,
+      headers: { Authorization: "Bearer " + mf.key }
+    }, function (err, resp, data) {
+      if (err) return done(200, "application/json", JSON.stringify({ ok: false, msg: "网络错误：" + err }));
+      var status = resp && resp.status;
+      if (status < 200 || status >= 300) {
+        var detail = "";
+        try { detail = (JSON.parse(data).error || {}).message || ""; } catch (e) {}
+        return done(200, "application/json", JSON.stringify({ ok: false, msg: "HTTP " + status + (detail ? "：" + detail : "") }));
+      }
+      var ids = [];
+      try {
+        var j = JSON.parse(data);
+        var arr = j.data || j.models || [];
+        arr.forEach(function (m) {
+          var id = typeof m === "string" ? m : (m.id || m.name || "");
+          id = String(id).replace(/^models\//, "");
+          if (id) ids.push(id);
+        });
+      } catch (e) {}
+      ids.sort();
+      done(200, "application/json", JSON.stringify({ ok: true, models: ids, msg: "共 " + ids.length + " 个模型，点选填入" }));
+    });
+    return;
+  }
+
   if (url.indexOf("/chen-siri/save") > -1 && (req.method || "").toUpperCase() === "POST") {
     var s = parseForm(req.body);
     $persistentStore.write(JSON.stringify({
@@ -92,9 +124,11 @@
       '<input name="key" id="key" type="password" value="' + esc(s.key) + '" placeholder="sk-..." autocapitalize="off" autocorrect="off">' +
       '<div class="label">模型名</div>' +
       '<input name="model" id="model" value="' + esc(s.model || preset[3]) + '" placeholder="gemini-helium" autocapitalize="off" autocorrect="off">' +
+      '<div id="mlist" style="margin-top:10px"></div>' +
       '<div class="label">系统提示词（可选）</div>' +
       '<textarea name="system" rows="2" placeholder="你是 Siri，回答简洁口语化">' + esc(s.system) + "</textarea>" +
-      '<div class="row"><button type="button" class="btn" id="test">测试连接</button>' +
+      '<div class="row"><button type="button" class="btn" id="models">拉取模型</button>' +
+      '<button type="button" class="btn" id="test">测试连接</button>' +
       '<button type="submit" class="btn primary">保存</button></div></div></form>' +
       '<div class="card hint">用法：保存后对 Siri 说「问千问，你是什么模型」。<br>' +
       "注意：问题会同时发给千问和你配置的模型；Key 只存在本机小火箭里，不用时关掉模块。</div></div>" +
@@ -111,6 +145,18 @@
       ".then(function(r){return r.json()}).then(function(j){" +
       "tip.innerHTML='<div class=\"msg'+(j.ok?'':' err')+'\">'+j.msg+'</div>';})" +
       ".catch(function(e){tip.innerHTML='<div class=\"msg err\">测试失败：'+e+'</div>';});};" +
+      "document.getElementById('models').onclick=function(){var tip=document.getElementById('tip');var ml=document.getElementById('mlist');" +
+      "tip.innerHTML='<div class=\"msg\">拉取中…</div>';ml.innerHTML='';" +
+      "var body=new URLSearchParams(new FormData(document.getElementById('f'))).toString();" +
+      "fetch('/chen-siri/models',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:body})" +
+      ".then(function(r){return r.json()}).then(function(j){" +
+      "tip.innerHTML='<div class=\"msg'+(j.ok?'':' err')+'\">'+j.msg+'</div>';" +
+      "if(j.ok&&j.models){ml.innerHTML='<div class=\"chips\">'+j.models.map(function(id){" +
+      "return '<button type=\"button\" class=\"chip mchip\">'+id+'</button>';}).join('')+'</div>';" +
+      "ml.querySelectorAll('.mchip').forEach(function(b){b.onclick=function(){" +
+      "document.getElementById('model').value=b.textContent;" +
+      "ml.querySelectorAll('.mchip').forEach(function(x){x.classList.remove('on')});b.classList.add('on');};});}})" +
+      ".catch(function(e){tip.innerHTML='<div class=\"msg err\">拉取失败：'+e+'</div>';});};" +
       "</script></body></html>";
   }
   return done(200, "text/html; charset=utf-8", page(""));
